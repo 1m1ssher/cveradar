@@ -18,7 +18,7 @@ import pytest
 from conftest import drupal_cve, traefik_cve
 from cveradar.cli import main
 from cveradar.engines.base import Detector
-from cveradar.models import Cve, Finding, Target
+from cveradar.models import CpeMatch, Cve, CvssScore, Finding, Target
 from cveradar.store import Store
 
 
@@ -361,3 +361,51 @@ def test_refresh_stores_the_enriched_records(
 
     with Store(db) as store:
         assert store.get("CVE-2026-132165") is not None
+
+
+def test_cve_without_a_bespoke_detector_falls_back_to_generic_cpe(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """A CPE-only CVE must be answerable offline via ``--cve --product --version``.
+
+    Regression: selection went through ``for_cve`` alone, and the wildcard
+    detector declares no CVE ids, so ``--cve`` was a dead end for every product
+    without a bespoke detector -- including the documented ``generic-cpe`` route.
+    """
+    db = tmp_path / "generic.db"
+    routeros = Cve(
+        id="CVE-2026-86060",
+        description="RouterOS argument-handling flaw in the SSH login path.",
+        scores=[CvssScore(version="3.1", base_score=9.8, source="nvd@nist.gov")],
+        cpes=[
+            CpeMatch(
+                criteria="cpe:2.3:o:mikrotik:routeros:*:*:*:*:*:*:*:*",
+                version_start_including="6.0",
+                version_end_excluding="6.49.21",
+            )
+        ],
+    )
+    with Store(db) as store:
+        store.upsert(routeros)
+
+    code = main(
+        [
+            "scan",
+            "--cve",
+            "CVE-2026-86060",
+            "--product",
+            "routeros",
+            "--version",
+            "6.49.20",
+            "--format",
+            "json",
+            "--db",
+            str(db),
+        ]
+    )
+
+    assert code == 0
+    payload = json.loads(capsys.readouterr().out)
+    finding = payload["findings"][0]
+    assert finding["detector"] == "generic-cpe"
+    assert finding["status"] == "vulnerable"

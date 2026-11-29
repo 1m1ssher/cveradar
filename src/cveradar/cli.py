@@ -447,8 +447,19 @@ def _select_detectors(args: argparse.Namespace) -> list[type[Detector]]:
     if args.cve:
         cve_ids = [_parse_cve_id(raw) for raw in args.cve]
         matched = [detector_cls for cve_id in cve_ids for detector_cls in registry.for_cve(cve_id)]
+        # No bespoke detector for this CVE: fall back to the wildcard detector
+        # (generic-cpe) when the caller supplied the inputs it needs. Without
+        # product+version it could only answer UNKNOWN, so it is not added
+        # blindly. This is the documented route for any CVE with CPE bounds.
+        if not matched and args.product and args.product_version:
+            matched = [
+                detector_cls for detector_cls in classes if getattr(detector_cls, "wildcard", False)
+            ]
         if not matched:
-            raise CommandError(f"no detector covers {', '.join(cve_ids)}")
+            raise CommandError(
+                f"no detector covers {', '.join(cve_ids)}; supply --product and --version "
+                "for an offline CPE check, or pick a detector with --detector"
+            )
         return _unique(matched)
 
     if args.all:
