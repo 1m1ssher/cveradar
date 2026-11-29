@@ -40,8 +40,9 @@ cveradar is a **detection and triage toolkit**. It is not an exploit kit.
   describes?"*
 - It never answers *"can I get in?"*, and it never tries to.
 - No detector carries a working authentication bypass, RCE, or file-read
-  payload. The Traefik module may test path-normalisation behaviour on a path
-  the caller chooses — never on a privileged path it discovered on the target.
+  payload. The Traefik module may test path-normalisation behaviour on a random
+  token path it invents itself — never on a privileged path it discovered on the
+  target.
 
 Proving impact is a different job. Do it in a lab you own, under a separate
 authorisation, with a tool that is honest about what it is.
