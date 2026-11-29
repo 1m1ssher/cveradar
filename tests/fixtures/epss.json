@@ -1,0 +1,12 @@
+{
+  "status": "OK",
+  "status-code": 200,
+  "version": "1.0",
+  "access": "public",
+  "total": 1,
+  "offset": 0,
+  "limit": 1,
+  "data": [
+    {"cve": "CVE-2026-132165", "epss": "0.13979", "percentile": "0.97216", "date": "2026-11-28"}
+  ]
+}

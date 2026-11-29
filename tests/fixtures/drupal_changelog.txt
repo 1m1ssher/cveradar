@@ -1,0 +1,6 @@
+Drupal 10.6.21, 2026-11-25
+----------------------------
+
+- Fixed a missing-authentication issue in core (CVE-2026-132165).
+- Updated the bundled Symfony components.
+- Various bug fixes and minor API improvements.

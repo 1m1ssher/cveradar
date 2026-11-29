@@ -1,0 +1,34 @@
+# cveradar detection lab — VULNERABLE instance (traefik:v3.7.17).
+#
+# This file and traefik-fixed.yml are identical apart from comments. The lab
+# changes exactly one variable: the binary. If the two configurations differed,
+# a difference in behaviour could not be attributed to the fix.
+#
+# `sanitizePath` is enabled. Per the advisory, the vulnerable builds leave
+# dot-segments that carry path parameters (/..;name/) unresolved at the moment
+# routers are matched and middlewares are applied. The option is nested under
+# `http` -- Traefik rejects a top-level entryPoint key of that name, which is
+# worth knowing before you edit this file.
+
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      sanitizePath: true
+
+api:
+  # The detector reads /api/version. Exposed on the loopback only.
+  insecure: true
+  dashboard: true
+
+log:
+  level: INFO
+
+accessLog: {}
+
+providers:
+  docker:
+    # Read-only mount from docker-compose.yml. Labels on the backend service
+    # define the two routers and the authentication middleware.
+    endpoint: "unix:///var/run/docker.sock"
+    exposedByDefault: false

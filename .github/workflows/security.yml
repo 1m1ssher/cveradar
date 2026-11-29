@@ -1,0 +1,37 @@
+name: Security
+
+"on":
+  schedule:
+    # Weekly, Monday 06:00 UTC: early enough to act on before the work week.
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pip-audit:
+    name: pip-audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install project and audit tool
+        run: |
+          python -m pip install --upgrade pip
+          pip install -e ".[dev]"
+          pip install pip-audit
+
+      # A finding is the signal: let the job fail rather than paper over it.
+      - name: Audit installed dependencies
+        run: pip-audit --progress-spinner off

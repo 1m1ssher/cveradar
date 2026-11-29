@@ -1,0 +1,98 @@
+# cveradar detection lab — read lab/README.md before starting this.
+#
+# Every port binds to 127.0.0.1. Nothing here is reachable from another host,
+# and nothing here should be. The stack is deliberately broken: one Traefik
+# instance runs the last vulnerable build of the 3.7 line, the other runs the
+# first fixed one, and both use the same configuration and the same backend.
+# The only variable is the binary.
+
+name: cveradar-lab
+
+services:
+  backend:
+    build:
+      context: ./backend
+    image: cveradar-lab/backend:0.1.0
+    container_name: cveradar-lab-backend
+    restart: "no"
+    environment:
+      PYTHONUNBUFFERED: "1"
+    read_only: true
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:19000:9000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9000/public', timeout=2).read()"
+      interval: 5s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    labels:
+      - "traefik.enable=true"
+      # Public router: no authentication middleware. This is the router an
+      # ambiguous path is expected to match on the vulnerable build.
+      - "traefik.http.routers.app.rule=PathPrefix(`/public`)"
+      - "traefik.http.routers.app.entrypoints=web"
+      - "traefik.http.routers.app.priority=10"
+      - "traefik.http.routers.app.service=app"
+      - "traefik.http.services.app.loadbalancer.server.port=9000"
+      # Protected router: the authentication middleware lives here, and only
+      # here. The login is a fixture credential; it opens nothing, because the
+      # backend answers 403 on /admin regardless of who asks.
+      - "traefik.http.routers.admin.rule=PathPrefix(`/admin`)"
+      - "traefik.http.routers.admin.entrypoints=web"
+      - "traefik.http.routers.admin.priority=100"
+      - "traefik.http.routers.admin.service=app"
+      - "traefik.http.routers.admin.middlewares=admin-auth"
+      - "traefik.http.middlewares.admin-auth.basicauth.users=lab:$$apr1$$cgqjj584$$dv/9c5kfmc.AZaZJA1I5k/"
+      # Publish the Traefik API on the web entrypoint as well, so one base URL
+      # serves the version document and the two routes. The dedicated API
+      # ports (8089/8090) do the same thing; this only removes a second URL
+      # from the detector invocation.
+      - "traefik.http.routers.internal-api.rule=PathPrefix(`/api`)"
+      - "traefik.http.routers.internal-api.entrypoints=web"
+      - "traefik.http.routers.internal-api.priority=1000"
+      - "traefik.http.routers.internal-api.service=api@internal"
+
+  traefik-vuln:
+    image: traefik:v3.7.17
+    container_name: cveradar-lab-traefik-vuln
+    restart: "no"
+    command:
+      - "--configFile=/etc/traefik/traefik.yml"
+      - "--api.insecure=true"
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18081:80"    # web entrypoint
+      - "127.0.0.1:18089:8080"  # API, /api/version
+    volumes:
+      - "./traefik-vuln.yml:/etc/traefik/traefik.yml:ro"
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"
+
+  traefik-fixed:
+    image: traefik:v3.7.18
+    container_name: cveradar-lab-traefik-fixed
+    restart: "no"
+    command:
+      - "--configFile=/etc/traefik/traefik.yml"
+      - "--api.insecure=true"
+    security_opt:
+      - no-new-privileges:true
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:18082:80"    # web entrypoint
+      - "127.0.0.1:18090:8080"  # API, /api/version
+    volumes:
+      - "./traefik-fixed.yml:/etc/traefik/traefik.yml:ro"
+      - "/var/run/docker.sock:/var/run/docker.sock:ro"

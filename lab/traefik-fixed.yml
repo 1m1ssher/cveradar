@@ -1,0 +1,31 @@
+# cveradar detection lab — FIXED instance (traefik:v3.7.18).
+#
+# This file and traefik-vuln.yml are identical apart from comments. The lab
+# changes exactly one variable: the binary. If the two configurations differed,
+# a difference in behaviour could not be attributed to the fix.
+#
+# `sanitizePath` is enabled here too. The configuration was never the fix —
+# 3.7.18 normalises the path correctly with the same option set.
+
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      sanitizePath: true
+
+api:
+  # The detector reads /api/version. Exposed on the loopback only.
+  insecure: true
+  dashboard: true
+
+log:
+  level: INFO
+
+accessLog: {}
+
+providers:
+  docker:
+    # Read-only mount from docker-compose.yml. Labels on the backend service
+    # define the two routers and the authentication middleware.
+    endpoint: "unix:///var/run/docker.sock"
+    exposedByDefault: false
